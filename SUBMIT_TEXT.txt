@@ -1,4 +1,4 @@
-1. Practice score: 79.6 (real railway beaten in 5/5 cities; blob baseline 129.5).
-2. Method: build a 2-edge-connected core over the peaks by greedy Delaunay edge deletion (least detour rise per km), then a connected greedy over up to 1200 densest population anchors adds the short edge with the best new-people-per-km until 80% of people are within 1 km of track, splicing spurs into core edges.
-3. Biggest saving: replacing the separate blob-style covering with one connected greedy that splices anchors into core edges (and pruning the peak core by detour-harm per km).
-4. Expected failure: cities whose real network is very short or already covers >80% of people (Warsaw-type), and low-detour real networks (our margin is ~0.17 against Seoul's 1.42).
+1. Practice score: 75.6 (real railway beaten in 5/5 cities; blob baseline 129.5).
+2. Method: build a 2-edge-connected core over the peaks by greedy Delaunay edge deletion (least detour rise per km, mean peak detour <= 1.30), then a connected greedy over up to 1200 densest population anchors adds the short edge with the best new-people-per-km until 78% of people are within 1 km of track, splicing spurs into core edges.
+3. Biggest saving: loosening the detour allowance (1.25 -> 1.30) and trimming the coverage target from 80% to 78% (still above every practice city's real network, max 0.734) cut the core and coverage track from 79.6 to 75.6.
+4. Expected failure: a city whose real network already covers >78% of people, or whose real mean detour is below ~1.30 (our margins: 0.78 vs 0.734, 1.31 vs 1.42).
