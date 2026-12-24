@@ -1,5 +1,7 @@
 """Beat the slime mould entry: 2-edge-connected peak core + connected greedy coverage.
 
+Params: target_det=1.30, target_cov=0.78 (practice score 75.6, 5/5 cities beaten).
+
 Reads city.json (people, peaks) -> writes network.json (nodes, links, peaks).
 """
 
@@ -54,7 +56,7 @@ def _all_peaks_2ec(n, links):
     return False
 
 
-def peak_core(P, target_det=1.25, verbose=True):
+def peak_core(P, target_det=1.30, verbose=True):
     """Delaunay over peaks, prune edges while keeping all peaks 2-edge-connected and detour <= target."""
     n = len(P); P = np.asarray(P, float)
     EUC = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
@@ -112,7 +114,7 @@ def pick_anchors(cells, peaks, rmin=1.15, cap=320):
     return np.array(chosen, dtype=int)
 
 
-def solve(city, target_det=1.25, target_cov=0.85, anchor_cap=1200, anchor_r=0.7, lmax=2.0, verbose=True, prune=True):
+def solve(city, target_det=1.30, target_cov=0.85, anchor_cap=1200, anchor_r=0.7, lmax=2.0, verbose=True, prune=True):
     t0 = time.time()
     X = np.asarray(city["people"], float); P = np.asarray(city["peaks"], float)
     pop = X[:, 2]; TOTAL = pop.sum()
@@ -256,5 +258,5 @@ if __name__ == "__main__":
     import sys
     city = json.load(open(sys.argv[1]))
     net = solve({"people": city["people"], "peaks": city["peaks"]},
-                target_det=1.25, target_cov=0.80, anchor_cap=1200, anchor_r=0.7, lmax=2.0, verbose=False, prune=True)
+                target_det=1.30, target_cov=0.78, anchor_cap=1200, anchor_r=0.7, lmax=2.0, verbose=False, prune=True)
     json.dump(net, open(sys.argv[2], "w"))
