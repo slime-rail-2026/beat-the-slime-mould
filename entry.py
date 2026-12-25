@@ -57,35 +57,56 @@ def _all_peaks_2ec(n, links):
 
 
 def peak_core(P, target_det=1.30, verbose=True):
-    """Delaunay over peaks, prune edges while keeping all peaks 2-edge-connected and detour <= target."""
+    """Delaunay over peaks; multi-start randomized greedy prune (6 tries) + 1-for-1 swap local search.
+    Keeps all peaks 2-edge-connected and mean peak detour <= target_det."""
     n = len(P); P = np.asarray(P, float)
     EUC = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
     iu = np.triu_indices(n, 1)
-    links = set(_delaunay_edges(P))
-    adj = np.full((n, n), np.inf); np.fill_diagonal(adj, 0.0)
-    for a, b in links:
-        adj[a, b] = adj[b, a] = EUC[a, b]
-    D = _fw(adj); cur = _det_mean(D, EUC, iu)
-    if verbose: print(f'  core start: {len(links)} edges {sum(EUC[a,b] for a,b in links):.0f} km det {cur:.3f}', flush=True)
-    while True:
-        best = None
-        for e in list(links):
-            links.discard(e)
-            if _all_peaks_2ec(n, links):
-                A2 = adj.copy(); A2[e[0], e[1]] = A2[e[1], e[0]] = np.inf
-                d = _det_mean(_fw(A2), EUC, iu)
-                g = (d - cur) / EUC[e[0], e[1]]
-                if best is None or g < best[0]:
-                    best = (g, e, d, A2)
-            links.add(e)
-        if best is None:
-            break
-        g, e, d, A2 = best
-        if d > target_det:
-            break
-        links.discard(e); adj = A2; cur = d
-    if verbose: print(f'  core pruned: {len(links)} edges {sum(EUC[a,b] for a,b in links):.0f} km det {cur:.3f}', flush=True)
-    return sorted(links), cur
+    base = _delaunay_edges(P)
+    rng = np.random.default_rng(12345)
+    best = None
+    for tr in range(6):
+        links = set(base)
+        adj = np.full((n, n), np.inf); np.fill_diagonal(adj, 0.0)
+        for a, b in links: adj[a, b] = adj[b, a] = EUC[a, b]
+        D = _fw(adj); cur = _det_mean(D, EUC, iu)
+        while True:
+            cands = []
+            for e in list(links):
+                links.discard(e)
+                if _all_peaks_2ec(n, links):
+                    A2 = adj.copy(); A2[e[0], e[1]] = A2[e[1], e[0]] = np.inf
+                    d = _det_mean(_fw(A2), EUC, iu)
+                    if d <= target_det:
+                        cands.append(((d - cur) / EUC[e[0], e[1]], e, d, A2))
+                links.add(e)
+            if not cands: break
+            cands.sort(key=lambda x: x[0])
+            k = min(3 if tr > 0 else 1, len(cands))
+            g, e, d, A2 = cands[int(rng.integers(k))]
+            links.discard(e); adj = A2; cur = d
+        L = float(sum(EUC[a, b] for a, b in links))
+        if best is None or L < best[0]: best = [L, set(links), cur]
+    cand_f = [tuple(e) for e in base]
+    for _ in range(3):
+        improved = False
+        for e in sorted(best[1], key=lambda x: -EUC[x]):
+            if e not in best[1]: continue
+            le = EUC[e]
+            for f in cand_f:
+                if f in best[1] or EUC[f] >= le - 1e-9: continue
+                trial = (best[1] - {e}) | {f}
+                if not _all_peaks_2ec(n, trial): continue
+                adj2 = np.full((n, n), np.inf); np.fill_diagonal(adj2, 0.0)
+                for a, b in trial: adj2[a, b] = adj2[b, a] = EUC[a, b]
+                d = _det_mean(_fw(adj2), EUC, iu)
+                if d <= target_det:
+                    best = [float(sum(EUC[a, b] for a, b in trial)), trial, d]; improved = True; break
+            if improved: break
+        if not improved: break
+    links = sorted(best[1])
+    if verbose: print(f'  core pruned: {len(links)} edges {best[0]:.0f} km det {best[2]:.3f}', flush=True)
+    return links, best[2]
 
 
 def seg_pt_samples(nodes_xy, links, step=0.04):
