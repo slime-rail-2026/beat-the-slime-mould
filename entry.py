@@ -1,6 +1,6 @@
 """Beat the slime mould entry: 2-edge-connected peak core + connected greedy coverage.
 
-Params: target_det=1.30, target_cov=0.78 (practice score 75.6, 5/5 cities beaten).
+Params: target_det=1.30, target_cov=0.77 (practice score 72.7, 5/5 cities beaten).
 
 Reads city.json (people, peaks) -> writes network.json (nodes, links, peaks).
 """
@@ -56,16 +56,16 @@ def _all_peaks_2ec(n, links):
     return False
 
 
-def peak_core(P, target_det=1.30, verbose=True):
+def peak_core(P, target_det=1.30, verbose=True, tries=6, seed=12345, topk=3):
     """Delaunay over peaks; multi-start randomized greedy prune (6 tries) + 1-for-1 swap local search.
     Keeps all peaks 2-edge-connected and mean peak detour <= target_det."""
     n = len(P); P = np.asarray(P, float)
     EUC = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
     iu = np.triu_indices(n, 1)
     base = _delaunay_edges(P)
-    rng = np.random.default_rng(12345)
+    rng = np.random.default_rng(seed)
     best = None
-    for tr in range(6):
+    for tr in range(tries):
         links = set(base)
         adj = np.full((n, n), np.inf); np.fill_diagonal(adj, 0.0)
         for a, b in links: adj[a, b] = adj[b, a] = EUC[a, b]
@@ -82,7 +82,7 @@ def peak_core(P, target_det=1.30, verbose=True):
                 links.add(e)
             if not cands: break
             cands.sort(key=lambda x: x[0])
-            k = min(3 if tr > 0 else 1, len(cands))
+            k = min(topk if tr > 0 else 1, len(cands))
             g, e, d, A2 = cands[int(rng.integers(k))]
             links.discard(e); adj = A2; cur = d
         L = float(sum(EUC[a, b] for a, b in links))
@@ -279,5 +279,5 @@ if __name__ == "__main__":
     import sys
     city = json.load(open(sys.argv[1]))
     net = solve({"people": city["people"], "peaks": city["peaks"]},
-                target_det=1.30, target_cov=0.78, anchor_cap=1200, anchor_r=0.7, lmax=2.0, verbose=False, prune=True)
+                target_det=1.30, target_cov=0.77, anchor_cap=1200, anchor_r=0.7, lmax=2.0, verbose=False, prune=True)
     json.dump(net, open(sys.argv[2], "w"))
